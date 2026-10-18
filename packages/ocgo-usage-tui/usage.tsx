@@ -78,10 +78,10 @@ const tui: TuiPlugin = async (api) => {
     }
   }
 
-  const key = readGoKey()
-  log("info", "ocgo-usage-tui loaded", { key: key ? "found" : "missing" })
+  log("info", "ocgo-usage-tui loaded", { key: readGoKey() ? "found" : "missing" })
 
   async function refresh() {
+    const key = readGoKey()
     if (!key) {
       setError("no key")
       return

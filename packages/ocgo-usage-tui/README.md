@@ -42,6 +42,27 @@ Bar colours track how much of the limit you have used:
 | 50 to 89% | amber |
 | 90% and above | red |
 
+## Troubleshooting
+
+**`usage HTTP 401`** means the API key was rejected. The key you had connected has likely expired or been revoked (this happened to every OpenCode Go user in the October 2026 security incident).
+
+To fix it:
+
+1. Sign in at [opencode.ai/console/keys](https://opencode.ai/console/keys) and create an API key on your workspace's service account. Inference/model scope is enough.
+2. Put the new key into the `opencode-go` entry of `~/.local/share/opencode/auth.json`:
+
+   ```json
+   {
+     "opencode-go": { "type": "api", "key": "oc_sk_..." }
+   }
+   ```
+
+3. The panel re-reads the key on its next refresh, so it recovers within `REFRESH_MS` (up to a minute) with no restart.
+
+Both the current `oc_sk_...` service-account keys and the older `sk-...` keys work.
+
+**`usage HTTP 403`** means the key is valid but the workspace has no OpenCode Go subscription.
+
 ## License
 
 MIT
