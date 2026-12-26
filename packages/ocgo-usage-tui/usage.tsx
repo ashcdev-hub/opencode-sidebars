@@ -32,13 +32,16 @@ function authPath(): string {
   return join(base, "auth.json")
 }
 
-function readGoKey(): string | undefined {
+function readGoKeys(): string[] {
   try {
     const auth = JSON.parse(readFileSync(authPath(), "utf8")) as Record<string, { key?: string }>
-    const key = auth["opencode-go"]?.key
-    return typeof key === "string" && key.length > 0 ? key : undefined
+    // Fall back to the `opencode` entry: `/connect` writes the current
+    // service-account key there, while a revoked pre-incident key can linger
+    // in `opencode-go` and 401 forever.
+    const keys = [auth["opencode-go"]?.key, auth["opencode"]?.key]
+    return [...new Set(keys.filter((k): k is string => typeof k === "string" && k.length > 0))]
   } catch {
-    return undefined
+    return []
   }
 }
 
@@ -78,30 +81,36 @@ const tui: TuiPlugin = async (api) => {
     }
   }
 
-  log("info", "ocgo-usage-tui loaded", { key: readGoKey() ? "found" : "missing" })
+  log("info", "ocgo-usage-tui loaded", { key: readGoKeys().length > 0 ? "found" : "missing" })
 
   async function refresh() {
-    const key = readGoKey()
-    if (!key) {
+    const keys = readGoKeys()
+    if (keys.length === 0) {
       setError("no key")
       return
     }
-    try {
-      const res = await fetch(USAGE_URL, {
-        headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
-      })
-      if (!res.ok) {
-        setError(`HTTP ${res.status}`)
-        log("warn", "usage fetch failed", { status: res.status })
+    let lastStatus: number | undefined
+    for (const key of keys) {
+      try {
+        const res = await fetch(USAGE_URL, {
+          headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+        })
+        if (!res.ok) {
+          lastStatus = res.status
+          continue
+        }
+        const body = (await res.json()) as { usage?: Usage } & Usage
+        setUsage(body?.usage ?? body)
+        setError(undefined)
+        return
+      } catch {
+        setError("offline")
+        log("warn", "usage fetch error")
         return
       }
-      const body = (await res.json()) as { usage?: Usage } & Usage
-      setUsage(body?.usage ?? body)
-      setError(undefined)
-    } catch {
-      setError("offline")
-      log("warn", "usage fetch error")
     }
+    setError(`HTTP ${lastStatus}`)
+    log("warn", "usage fetch failed", { status: lastStatus })
   }
 
   void refresh()

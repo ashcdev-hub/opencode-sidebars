@@ -59,6 +59,8 @@ To fix it:
 
 3. The panel re-reads the key on its next refresh, so it recovers within `REFRESH_MS` (up to a minute) with no restart.
 
+If `opencode-go` holds a dead key but your working service-account key is in the `opencode` entry (which `/connect` writes), the panel automatically falls back to it.
+
 Both the current `oc_sk_...` service-account keys and the older `sk-...` keys work.
 
 **`usage HTTP 403`** means the key is valid but the workspace has no OpenCode Go subscription.
